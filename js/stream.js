@@ -56,6 +56,7 @@ const tp = new TransitionPlayer(stageBox, {
     $("#playBtn").firstChild.textContent = playing ? "Stop " : p === "done" ? "Replay " : "Play ";
     if (p === "loading") status("Loading…");
     if (p === "ready") { status("Ready"); if (S.playWhenReady) { S.playWhenReady = false; tp.play(); } }
+    if (p === "error") S.playWhenReady = false;
     if (p === "done") status(curItem() && curItem().status === "played" ? "Rated. N for the next one" : "Rate it 1-10, or R to run back the switch");
   },
   onProgress: (pos, total, sw) => {
@@ -63,10 +64,10 @@ const tp = new TransitionPlayer(stageBox, {
     $("#tlMark").style.left = (sw / total) * 100 + "%";
   },
   onError: (side, code) => {
-    if (code === "stall") { status("Song B is stuck. Press B to start it"); $("#card").classList.remove("gone"); return; }
     $("#card").classList.remove("gone");
-    status(`Song ${side.toUpperCase()} won't play here. Press S to skip it.`);
-    console.warn(ytErrorText(code));
+    if (code === "stall") { status("Song B is stuck. Press B to start it"); return; }
+    if (code === "load") { status(ytErrorText(code)); return; }
+    status(`Song ${side.toUpperCase()} won't play here (the uploader blocks it). Press S to skip it.`);
   },
 });
 
@@ -91,9 +92,12 @@ function playToggle() {
 }
 
 function replaySwitch() {
-  if (!S.cur || tp.phase === "loading" || tp.phase === "idle") return;
+  if (!S.cur || ["loading", "idle", "error"].includes(tp.phase)) return;
   tp.play(3);
 }
+
+// a clicked button keeps focus, so the next Space would press it again on top of our shortcut
+document.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.blur(); });
 
 function listFor(tab) {
   const l = S.items.filter((x) => (tab === "played" ? x.status === "played" : x.status !== "played"));
@@ -228,7 +232,7 @@ $("#delBtn").addEventListener("click", del);
 
 // ---------- keys ----------
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches("input:not([type=range]), textarea") || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === " ") { e.preventDefault(); playToggle(); }
   else if (k === "n") next();

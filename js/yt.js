@@ -3,13 +3,15 @@
 let ytPromise;
 export function loadYT() {
   if (ytPromise) return ytPromise;
-  ytPromise = new Promise((resolve) => {
+  ytPromise = new Promise((resolve, reject) => {
     if (window.YT && window.YT.Player) return resolve(window.YT);
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => { prev && prev(); resolve(window.YT); };
     const s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { ytPromise = null; reject(new Error("load")); };
     document.head.appendChild(s);
+    setTimeout(() => { if (!(window.YT && window.YT.Player)) { ytPromise = null; reject(new Error("load")); } }, 15000);
   });
   return ytPromise;
 }
@@ -71,6 +73,7 @@ export function ytErrorText(code) {
     case 100: return "Couldn't find that video. It might be private or deleted.";
     case 2: return "That link looks broken.";
     case 5: return "This video won't play in the browser player.";
+    case "load": return "YouTube didn't load. Check your connection, or turn off your ad blocker for this site.";
     case 153: return "YouTube won't play videos on a page opened straight from a file. Open the site from its web address instead.";
     default: return "YouTube couldn't play this one (error " + code + ").";
   }

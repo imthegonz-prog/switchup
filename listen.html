@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwitchUp | Listen</title>
+<meta name="description" content="Listen to song transitions people made, vote on them, and see what's on fire.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111014%27/%3E%3Cpath d=%27M5 10h11v12%27 stroke=%27%23ff7a1a%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cpath d=%27M16 22V10h11%27 stroke=%27%2322d3b6%27 stroke-width=%274%27 fill=%27none%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">SWITCH<span>UP</span></a>
+  <nav class="nav"><a href="./">Send one in</a><a href="listen.html" aria-current="page">Listen</a></nav>
+  <span class="mode" id="mode" hidden></span>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Listen</h1>
+    <p>Run through what people made. Like it, hate it, or send it some hearts. The ones blowing up catch fire and jump to the top.</p>
+  </section>
+
+  <section class="now" id="now" hidden>
+    <div class="stage" id="stage"><div class="stage-msg" id="stageMsg">Hit play on any transition below.</div></div>
+    <div class="timeline" aria-hidden="true"><div class="bar" id="tlBar"></div><div class="mark" id="tlMark"></div></div>
+    <div class="now-row" id="nowRow" hidden>
+      <div class="now-info"><b id="nowTitle"></b><small id="nowBy"></small></div>
+      <div class="now-btns"><button class="btn" id="nowReplay" type="button">Run back the switch</button><button class="btn accent" id="nowPlay" type="button">Play</button></div>
+    </div>
+  </section>
+
+  <div class="tabs feed-tabs" role="tablist">
+    <button role="tab" data-tab="hot" aria-selected="true">Hot</button>
+    <button role="tab" data-tab="new" aria-selected="false">New</button>
+    <button role="tab" data-tab="top" aria-selected="false">Leaderboard</button>
+  </div>
+  <ol class="feed" id="feed"></ol>
+  <p class="empty big-empty" id="empty" hidden>Nothing here yet. <a href="./">Be the first to send one in.</a></p>
+  <p class="empty" id="loading">Loading…</p>
+</main>
+
+<script type="module" src="js/listen.js"></script>
+</body>
+</html>

@@ -34,14 +34,41 @@ async function firebaseStore() {
     remove: (id) => fs.deleteDoc(fs.doc(db, "transitions", id)),
     watchSite: (cb) => fs.onSnapshot(site, (s) => cb({ open: true, ...(s.exists() ? s.data() : {}) }), () => cb({ open: true })),
     setOpen: (open) => fs.setDoc(site, { open }, { merge: true }),
+    // likes / dislikes / hearts. One vote doc per visitor, counters kept on the transition.
+    react: (id, kind) => fs.runTransaction(db, async (tx) => {
+      const uid = auth.currentUser && auth.currentUser.uid;
+      if (!uid) throw new Error("not signed in");
+      const vRef = fs.doc(db, "transitions", id, "votes", uid);
+      const snap = await tx.get(vRef);
+      const before = { like: false, dislike: false, heart: false, ...(snap.exists() ? snap.data() : {}) };
+      const after = flip(before, kind);
+      const inc = (k) => (after[k] ? 1 : 0) - (before[k] ? 1 : 0);
+      tx.set(vRef, after);
+      tx.update(fs.doc(db, "transitions", id), {
+        likes: fs.increment(inc("like")), dislikes: fs.increment(inc("dislike")), hearts: fs.increment(inc("heart")),
+      });
+      return after;
+    }),
+    // any signed-in visitor gets a silent guest account so votes count once each
+    guest: async () => { await auth.authStateReady(); if (!auth.currentUser) await au.signInAnonymously(auth); return auth.currentUser.uid; },
+    isHost: () => fs.getDoc(fs.doc(db, "hostcheck", "me")).then(() => true, () => false),
     onAuth: (cb) => au.onAuthStateChanged(auth, (u) => cb(u ? {
       uid: u.uid,
+      anon: u.isAnonymous,
       email: u.email || "",
       name: u.displayName || (u.providerData[0] && u.providerData[0].displayName) || "",
     } : null)),
     signIn: (kind) => au.signInWithPopup(auth, kind === "google" ? new au.GoogleAuthProvider() : new au.OAuthProvider("oidc.twitch")),
     signOut: () => au.signOut(auth),
   };
+}
+
+export function flip(v, kind) {
+  const n = { ...v };
+  if (kind === "heart") n.heart = !n.heart;
+  else if (kind === "like") { n.like = !n.like; if (n.like) n.dislike = false; }
+  else if (kind === "dislike") { n.dislike = !n.dislike; if (n.dislike) n.like = false; }
+  return n;
 }
 
 async function demoStore() {
@@ -62,7 +89,18 @@ async function demoStore() {
     remove: async (id) => put(KEY, get(KEY, []).filter((x) => x.id !== id)),
     watchSite: (cb) => { siteSubs.add(cb); cb({ open: true, ...get(SITE, {}) }); return () => siteSubs.delete(cb); },
     setOpen: async (open) => put(SITE, { open }),
-    onAuth: (cb) => { cb({ uid: "demo", email: "", name: "demo" }); return () => {}; },
+    react: async (id, kind) => {
+      const votes = get("su_demo_votes", {});
+      const before = { like: false, dislike: false, heart: false, ...(votes[id] || {}) };
+      const after = flip(before, kind);
+      const inc = (k) => (after[k] ? 1 : 0) - (before[k] ? 1 : 0);
+      votes[id] = after; try { localStorage.setItem("su_demo_votes", JSON.stringify(votes)); } catch {}
+      put(KEY, get(KEY, []).map((x) => (x.id === id ? { ...x, likes: (x.likes || 0) + inc("like"), dislikes: (x.dislikes || 0) + inc("dislike"), hearts: (x.hearts || 0) + inc("heart") } : x)));
+      return after;
+    },
+    guest: async () => "demo",
+    isHost: async () => true,
+    onAuth: (cb) => { cb({ uid: "demo", anon: false, email: "", name: "demo" }); return () => {}; },
     signIn: async () => {},
     signOut: async () => {},
   };

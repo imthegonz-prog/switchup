@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwitchUp | Send in a transition</title>
+<meta name="description" content="Make a song transition out of two YouTube videos and send it in to get played on stream.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111014%27/%3E%3Cpath d=%27M5 10h11v12%27 stroke=%27%23ff7a1a%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cpath d=%27M16 22V10h11%27 stroke=%27%2322d3b6%27 stroke-width=%274%27 fill=%27none%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">SWITCH<span>UP</span></a>
+  <span class="mode" id="mode" hidden></span>
+  <div class="top-r" id="who"></div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Send in a transition</h1>
+    <p>Pick two songs off YouTube, line up the switch, and send it. If it goes hard, it gets played on stream.</p>
+  </section>
+
+  <div class="closed" id="closed" hidden>
+    <b>Submissions are closed right now.</b> They open back up when the stream's live. You can still build one and preview it.
+  </div>
+
+  <section class="panel twitch-step" id="twStep">
+    <div>
+      <h2>Who's this from?</h2>
+      <p class="sub">Connect Twitch so your name and pfp show up on stream. Or just type a name.</p>
+    </div>
+    <div class="tw-actions">
+      <button class="btn twitch" id="twBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2 2.5 6v14H7v2.5h2.5L12 20h3.5l5-5V2H4Zm15 12-3 3h-4l-2.5 2.5V17H6V4h13v10Zm-3-7h-2v5h2V7Zm-5 0H9v5h2V7Z"/></svg>Connect Twitch</button>
+      <span class="or">or</span>
+      <input id="author" maxlength="40" placeholder="your name" aria-label="Your name" autocomplete="nickname">
+    </div>
+    <p class="err" id="twErr" hidden></p>
+  </section>
+
+  <div id="form">
+    <div class="decks">
+      <section class="deck" data-side="a">
+        <div class="deck-head"><span class="tag">A</span><div><h2>First song</h2><p class="vt">Paste a YouTube link</p></div></div>
+        <form class="load"><input name="url" inputmode="url" placeholder="youtube.com/watch?v=..." autocomplete="off" aria-label="Song A YouTube link"><button class="btn">Load</button></form>
+        <div class="screen"><div class="ph">nothing loaded yet</div></div>
+        <p class="err" hidden></p>
+        <div class="cues"></div>
+        <label class="volrow">Volume <input type="range" min="0" max="100" value="100"><output>100</output></label>
+      </section>
+
+      <section class="deck" data-side="b">
+        <div class="deck-head"><span class="tag">B</span><div><h2>Song it switches to</h2><p class="vt">Paste a YouTube link</p></div></div>
+        <form class="load"><input name="url" inputmode="url" placeholder="youtube.com/watch?v=..." autocomplete="off" aria-label="Song B YouTube link"><button class="btn">Load</button></form>
+        <div class="screen"><div class="ph">nothing loaded yet</div></div>
+        <p class="err" hidden></p>
+        <div class="cues"></div>
+        <label class="volrow">Volume <input type="range" min="0" max="100" value="100"><output>100</output></label>
+      </section>
+    </div>
+    <p class="tip">Tip: if your link has a timestamp (like <code>&amp;t=83</code>) we'll start from there.</p>
+
+    <section class="panel">
+      <h2>How should it switch?</h2>
+      <div class="styles" id="styles" role="radiogroup" aria-label="Transition style"></div>
+      <label class="slider" id="fadeRow">Fade length
+        <input type="range" id="fade" min="0.5" max="8" step="0.5" value="2"><output id="fadeOut">2.0s</output></label>
+    </section>
+
+    <section class="panel">
+      <div class="row-head"><h2>Preview</h2>
+        <div class="row-btns"><button id="switchBtn" class="btn" type="button">Just the switch</button><button id="previewBtn" class="btn big accent" type="button">Play it</button></div>
+      </div>
+      <div class="stage" id="stage"><div class="stage-msg" id="stageMsg">Load both songs, then hit play.</div></div>
+      <div class="timeline" aria-hidden="true"><div class="bar" id="tlBar"></div><div class="mark" id="tlMark"></div></div>
+      <details class="sync"><summary>Song B coming in late?</summary>
+        <label class="slider small">Sync <input type="range" id="lead" min="0" max="0.5" step="0.01"><output id="leadOut"></output></label>
+        <p class="hint">YouTube takes a split second to start the second video. Bump this up if B lands late on your computer. It only changes your preview, not what you send.</p>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Send it</h2>
+      <form id="submitForm" class="fields" novalidate>
+        <label>Give it a name<input id="title" maxlength="80" placeholder="Hymn for the Weekend into Thriller" required></label>
+        <label>Anything else? <span class="opt">optional</span><textarea id="note" maxlength="200" rows="2" placeholder="wait for the drop"></textarea></label>
+        <p class="err" id="submitErr" hidden></p>
+        <button class="btn big accent" id="submitBtn">Send it</button>
+      </form>
+    </section>
+  </div>
+
+  <section id="done" class="panel done" hidden>
+    <h2>You're in the queue</h2>
+    <p>Pull up to the stream to see the reaction.</p>
+    <button class="btn big" id="again" type="button">Make another one</button>
+  </section>
+</main>
+
+<script type="module" src="js/submit.js"></script>
+</body>
+</html>

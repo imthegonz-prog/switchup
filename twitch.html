@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SwitchUp</title>
+<style>body{margin:0;background:#111014;color:#f4f0ea;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center}a{color:#22d3b6}</style>
+</head>
+<body>
+<p id="msg">Connecting…</p>
+<script>
+{
+  const hash = location.hash;
+  history.replaceState(null, "", location.pathname);
+  try { localStorage.setItem("su_tw_hash", JSON.stringify({ hash, t: Date.now() })); } catch {}
+  try { const bc = new BroadcastChannel("su-twitch"); bc.postMessage(hash); bc.close(); } catch {}
+  setTimeout(() => {
+    window.close();
+    setTimeout(() => { location.replace("./"); }, 300);
+  }, 150);
+}
+</script>
+</body>
+</html>

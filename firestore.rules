@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// To add a host: add their account ID (shown on the stream page after they log in)
+// to hostIds, then paste this into Firebase > Firestore > Rules and hit Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function hostIds() {
+      return [];
+    }
+
+    function hostEmails() {
+      return ['imthegonz@gmail.com'];
+    }
+
+    function isHost() {
+      return request.auth != null && (
+        request.auth.uid in hostIds() ||
+        (request.auth.token.get('email_verified', false) == true
+          && request.auth.token.get('email', '') in hostEmails())
+      );
+    }
+
+    function isOpen() {
+      let site = /databases/$(database)/documents/settings/site;
+      return !exists(site) || get(site).data.get('open', true) == true;
+    }
+
+    function validSide(s) {
+      return s is map
+        && s.keys().hasAll(['videoId', 'title', 'start', 'end', 'vol'])
+        && s.keys().hasOnly(['videoId', 'title', 'start', 'end', 'vol'])
+        && s.videoId is string && s.videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && s.title is string && s.title.size() <= 150
+        && s.start is number && s.end is number
+        && s.start >= 0 && s.end > s.start && s.end - s.start <= 600
+        && s.vol is number && s.vol >= 0 && s.vol <= 100;
+    }
+
+    function validNew(d) {
+      return d.keys().hasAll(['title', 'author', 'note', 'a', 'b', 'style', 'fade', 'status', 'createdAt'])
+        && d.keys().hasOnly(['title', 'author', 'note', 'a', 'b', 'style', 'fade', 'status', 'createdAt', 'twitchId', 'avatar'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && d.author is string && d.author.size() > 0 && d.author.size() <= 40
+        && d.note is string && d.note.size() <= 200
+        && validSide(d.a) && validSide(d.b)
+        && d.style in ['cut', 'crossfade', 'slam', 'dip']
+        && d.fade is number && d.fade >= 0 && d.fade <= 10
+        && d.status == 'new'
+        && d.createdAt == request.time
+        && (!('twitchId' in d) || (d.twitchId is string && d.twitchId.matches('^[0-9]{1,20}$')))
+        && (!('avatar' in d) || (d.avatar is string && d.avatar.size() <= 300
+              && d.avatar.matches('^https://static-cdn[.]jtvnw[.]net/.*')));
+    }
+
+    // anyone can send one in (while open), only hosts can see/rate/delete
+    match /transitions/{id} {
+      allow create: if isOpen() && validNew(request.resource.data);
+      allow read, update, delete: if isHost();
+    }
+
+    match /settings/{doc} {
+      allow read: if true;
+      allow write: if isHost();
+    }
+  }
+}

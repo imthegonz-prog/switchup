@@ -191,7 +191,7 @@ $("#stage").prepend(stageBox);
 const playing = (p) => p === "A" || p === "X" || p === "B";
 const preview = new TransitionPlayer(stageBox, {
   onPhase: (p) => {
-    stageMsg.hidden = p !== "loading" && p !== "idle";
+    stageMsg.hidden = !["loading", "idle", "error"].includes(p);
     if (p === "loading") stageMsg.textContent = "Loading both videos…";
     $("#previewBtn").textContent = playing(p) ? "Stop" : p === "done" ? "Play again" : "Play it";
   },
@@ -215,7 +215,7 @@ async function runPreview(before) {
   if (t.error) { stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
   for (const d of Object.values(decks)) try { d.player.pauseVideo(); } catch {}
   const key = JSON.stringify([t.a, t.b, t.style, t.fade]);
-  if (key !== previewKey || preview.phase === "idle") {
+  if (key !== previewKey || preview.phase === "idle" || preview.phase === "error") {
     previewKey = key;
     if (!(await preview.load(t))) return;
   }
@@ -254,7 +254,7 @@ form.addEventListener("submit", async (e) => {
   if (wait > 0) return fail(`Hold up, you can send another in ${wait}s.`);
   const t = build();
   const title = $("#title").value.trim(), note = $("#note").value.trim();
-  const author = tw ? tw.name : $("#author").value.trim();
+  const author = (tw && tw.name) || $("#author").value.trim();
   if (t.error) return fail(t.error);
   if (!author) { fail("Connect Twitch or type a name up top so we know who made it."); $("#twStep").scrollIntoView({ behavior: "smooth" }); return; }
   if (!title) return fail("Give it a name.");
@@ -272,7 +272,7 @@ form.addEventListener("submit", async (e) => {
     console.error(err);
     fail(siteOpen ? "That didn't go through. Check your connection and try again." : "Submissions just closed, sorry.");
   } finally {
-    btn.disabled = false; btn.textContent = "Send it";
+    btn.disabled = !siteOpen; btn.textContent = "Send it";
   }
 });
 

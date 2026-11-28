@@ -39,7 +39,9 @@ export function finishTwitch(hash) {
   const c = decodeJwt(p.get("id_token") || "");
   if (c.aud !== TWITCH_CLIENT_ID || c.nonce !== req.nonce) throw new Error("Twitch login didn't check out, try again.");
   const pic = typeof c.picture === "string" && c.picture.startsWith("https://static-cdn.jtvnw.net/") ? c.picture : "";
-  const user = { id: String(c.sub), name: String(c.preferred_username || "").slice(0, 40), pic, exp: Date.now() + 30 * 864e5 };
+  const name = String(c.preferred_username || "").slice(0, 40);
+  if (!name) throw new Error("Twitch didn't send your username, type a name instead.");
+  const user = { id: String(c.sub), name, pic, exp: Date.now() + 30 * 864e5 };
   try {
     localStorage.setItem(KEY, JSON.stringify(user));
     localStorage.removeItem(REQ);

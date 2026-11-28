@@ -1,8 +1,10 @@
-import { TransitionPlayer, STYLES, getLead, setLead } from "./engine.js";
-import { ytErrorText } from "./yt.js";
-import { getStore } from "./store.js";
+import { TransitionPlayer, STYLES, getLead, setLead } from "./engine.js?v=8";
+import { ytErrorText } from "./yt.js?v=8";
+import { getStore } from "./store.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
+// bind only if the element exists, so a stale cached page can't crash the script
+const on = (sel, ev, fn) => { const el = document.querySelector(sel); if (el) el.addEventListener(ev, fn); };
 const S = { items: [], cur: null, tab: "new", unsub: null, playWhenReady: false, delArm: null };
 const store = await getStore();
 
@@ -14,7 +16,7 @@ lead.addEventListener("input", () => { setLead(+lead.value); $("#leadOut").textC
 
 const submitUrl = new URL("./", location.href).href;
 $("#submitUrl").textContent = submitUrl;
-$("#copyBtn").addEventListener("click", async (e) => {
+on("#copyBtn", "click", async (e) => {
   try { await navigator.clipboard.writeText(submitUrl); e.target.textContent = "Copied"; }
   catch { e.target.textContent = "Copy failed"; }
   setTimeout(() => (e.target.textContent = "Copy"), 1500);
@@ -29,13 +31,13 @@ document.addEventListener("mousemove", () => {
   clearTimeout(idle);
   idle = setTimeout(() => document.body.classList.add("idle"), 2000);
 });
-$("#cleanBtn").addEventListener("click", toggleClean);
+on("#cleanBtn", "click", toggleClean);
 
 // ---------- login ----------
 const login = (kind) => store.signIn(kind).catch((e) => { $("#gateMsg").textContent = "Login didn't finish: " + (e.code || e.message); });
-$("#inBtn").addEventListener("click", () => login("twitch"));
-$("#inGoogle").addEventListener("click", () => login("google"));
-$("#outBtn").addEventListener("click", () => store.signOut());
+on("#inBtn", "click", () => login("twitch"));
+on("#inGoogle", "click", () => login("google"));
+on("#outBtn", "click", () => store.signOut());
 
 function gate(msg) {
   $("#app").hidden = true; $("#gate").hidden = false;
@@ -223,13 +225,13 @@ for (const t of document.querySelectorAll(".tabs [role=tab]")) {
     renderList();
   });
 }
-$("#queue").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id); });
-$("#playBtn").addEventListener("click", playToggle);
-$("#replayBtn").addEventListener("click", replaySwitch);
-$("#nextBtn").addEventListener("click", next);
-$("#skipBtn").addEventListener("click", skip);
-$("#requeueBtn").addEventListener("click", requeue);
-$("#delBtn").addEventListener("click", del);
+on("#queue", "click", (e) => { const b = e.target.closest("button[data-id]"); if (b) select(b.dataset.id); });
+on("#playBtn", "click", playToggle);
+on("#replayBtn", "click", replaySwitch);
+on("#nextBtn", "click", next);
+on("#skipBtn", "click", skip);
+on("#requeueBtn", "click", requeue);
+on("#delBtn", "click", del);
 
 // ---------- keys ----------
 document.addEventListener("keydown", (e) => {
@@ -254,7 +256,7 @@ store.watchSite((s) => {
   b.textContent = siteOpen ? "Submissions: open" : "Submissions: closed";
   b.classList.toggle("off", !siteOpen);
 });
-$("#openBtn").addEventListener("click", () => store.setOpen(!siteOpen).catch(fail));
+on("#openBtn", "click", () => store.setOpen(!siteOpen).catch(fail));
 
 // start last so everything above exists before data shows up
 // (guest accounts from the Listen page count as logged out here)

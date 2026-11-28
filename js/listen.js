@@ -1,12 +1,14 @@
-import { TransitionPlayer, STYLES } from "./engine.js";
-import { ytErrorText } from "./yt.js";
-import { getStore, flip } from "./store.js";
+import { TransitionPlayer, STYLES } from "./engine.js?v=8";
+import { ytErrorText } from "./yt.js?v=8";
+import { getStore, flip } from "./store.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
+// bind only if the element exists, so a stale cached page can't crash the script
+const on = (sel, ev, fn) => { const el = document.querySelector(sel); if (el) el.addEventListener(ev, fn); };
 const FIRE_MIN = 5;   // need at least this much love before anything can catch fire
 const FIRE_SLOTS = 3; // how many can be on fire at once
 
-const S = { items: [], tab: "hot", cur: null, busy: new Set() };
+const S = { items: [], tab: "hot", cur: null, busy: new Set(), autoplay: false };
 let votes = {};
 try { votes = JSON.parse(localStorage.getItem("su_votes")) || {}; } catch {}
 const saveVotes = () => { try { localStorage.setItem("su_votes", JSON.stringify(votes)); } catch {} };
@@ -136,7 +138,7 @@ async function react(id, kind, btn) {
   }
 }
 
-$("#feed").addEventListener("click", (e) => {
+on("#feed", "click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const id = b.closest(".post").dataset.id;
   if (b.dataset.act === "play") playItem(id);
@@ -153,7 +155,7 @@ const tp = new TransitionPlayer(stageBox, {
   onPhase: (p) => {
     stageMsg.hidden = !["loading", "idle", "error"].includes(p);
     if (p === "loading") stageMsg.textContent = "Loading…";
-    if (p === "ready") tp.play();
+    if (p === "ready" && S.autoplay) { S.autoplay = false; tp.play(); }
     $("#nowPlay").textContent = playing(p) ? "Stop" : p === "done" ? "Play again" : "Play";
   },
   onProgress: (pos, total, sw) => {
@@ -174,15 +176,19 @@ function playItem(id) {
   $("#nowTitle").textContent = it.title || "Untitled";
   $("#nowBy").textContent = "from " + (it.author || "anon");
   $("#tlBar").style.width = "0";
+  S.autoplay = true;
   tp.load(it);
   render();
   $("#now").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-$("#nowPlay").addEventListener("click", () => {
-  if (playing(tp.phase)) tp.stop(); else tp.play();
+// while it's still loading, just make sure it starts once it's ready
+on("#nowPlay", "click", () => {
+  if (playing(tp.phase)) tp.stop();
+  else if (tp.phase === "loading") S.autoplay = true;
+  else tp.play();
 });
-$("#nowReplay").addEventListener("click", () => tp.play(3));
+on("#nowReplay", "click", () => { if (!tp.play(3) && tp.phase === "loading") S.autoplay = true; });
 
 // ---------- tabs ----------
 for (const t of document.querySelectorAll(".feed-tabs [role=tab]")) {

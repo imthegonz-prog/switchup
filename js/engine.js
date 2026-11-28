@@ -70,17 +70,31 @@ export class TransitionPlayer {
     this.la.innerHTML = "<div></div>";
     this.lb.innerHTML = "<div></div>";
     this.show("a");
-    const err = (side) => (code) => { if (tok === this.token) this.cb.onError && this.cb.onError(side, code); };
-    const [pa, pb] = await Promise.all([
-      makePlayer(this.la.firstChild, { videoId: this.t.a.videoId, controls: 0, start: this.t.a.start, onState: (s) => { this.st.a = s; }, onError: err("a") }),
-      makePlayer(this.lb.firstChild, { videoId: this.t.b.videoId, controls: 0, start: this.t.b.start, onState: (s) => { this.st.b = s; }, onError: err("b") }),
-    ]);
+    this.failed = null;
+    const err = (side) => (code) => {
+      if (tok !== this.token) return;
+      if (!this.failed) this.failed = { side, code };
+      this.cb.onError && this.cb.onError(side, code);
+    };
+    let pa, pb;
+    try {
+      [pa, pb] = await Promise.all([
+        makePlayer(this.la.firstChild, { videoId: this.t.a.videoId, controls: 0, start: this.t.a.start, onState: (s) => { this.st.a = s; }, onError: err("a") }),
+        makePlayer(this.lb.firstChild, { videoId: this.t.b.videoId, controls: 0, start: this.t.b.start, onState: (s) => { this.st.b = s; }, onError: err("b") }),
+      ]);
+    } catch (e) {
+      if (tok !== this.token) return false;
+      err("a")("load");
+      this.setPhase("error");
+      return false;
+    }
     if (tok !== this.token) { try { pa.destroy(); pb.destroy(); } catch {} return false; }
     this.pa = pa; this.pb = pb;
     // play both muted for a sec so they're buffered and the switch is instant
     await Promise.all([this.prime(pa, "a", this.t.a.start), this.prime(pb, "b", this.t.b.start)]);
     if (tok !== this.token) return false;
     this.reset();
+    if (this.failed) { this.setPhase("error"); return false; }
     this.setPhase("ready");
     return true;
   }
@@ -98,6 +112,7 @@ export class TransitionPlayer {
     try {
       p.mute(); p.seekTo(start, true); p.playVideo();
       await this.waitState(side, PLAYING, 6000);
+      if (this.failed) return;
       p.pauseVideo(); p.seekTo(start, true);
     } catch {}
   }
@@ -121,7 +136,7 @@ export class TransitionPlayer {
 
   // before = start this many seconds before the switch instead of from the top
   play(before) {
-    if (!this.pa || !this.pb || this.phase === "loading" || this.phase === "idle") return false;
+    if (!this.pa || !this.pb || ["loading", "idle", "error"].includes(this.phase)) return false;
     this.halt();
     this.reset();
     if (before > 0) try { this.pa.seekTo(Math.max(this.t.a.start, this.t.a.end - before), true); } catch {}
@@ -138,7 +153,7 @@ export class TransitionPlayer {
     try { this.pb && this.pb.pauseVideo(); } catch {}
   }
 
-  stop() { this.halt(); if (this.pa) { this.reset(); this.setPhase("ready"); } }
+  stop() { this.halt(); if (this.pa && this.phase !== "error") { this.reset(); this.setPhase("ready"); } }
 
   progress(pos) {
     const { a, b } = this.t;

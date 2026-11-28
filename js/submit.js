@@ -1,9 +1,11 @@
-import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js";
-import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js";
-import { getStore } from "./store.js";
-import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js";
+import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=8";
+import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=8";
+import { getStore } from "./store.js?v=8";
+import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=8";
 
 const $ = (s, r = document) => r.querySelector(s);
+// bind only if the element exists, so a stale cached page can't crash the script
+const on = (sel, ev, fn) => { const el = document.querySelector(sel); if (el) el.addEventListener(ev, fn); };
 const r1 = (x) => Math.round(x * 10) / 10;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const COOLDOWN = 60e3;
@@ -34,7 +36,7 @@ function renderWho() {
   step.querySelector(".tw-actions").prepend(chip);
 }
 
-$("#twBtn").addEventListener("click", async () => {
+on("#twBtn", "click", async () => {
   const err = $("#twErr"); err.hidden = true;
   $("#twBtn").disabled = true;
   try { tw = await connectTwitch(); renderWho(); }
@@ -252,6 +254,7 @@ function markEdited() { if (playing(preview.phase)) preview.stop(); }
 
 async function runPreview(before) {
   if (playing(preview.phase)) { preview.stop(); return; }
+  if (preview.phase === "loading") return; // already on its way, it'll start by itself
   const t = build();
   if (t.error) { setErr(t.error); stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
   setErr("");
@@ -260,8 +263,8 @@ async function runPreview(before) {
   previewed = true;
   preview.play(before);
 }
-$("#previewBtn").addEventListener("click", () => runPreview());
-$("#hearBtn").addEventListener("click", () => runPreview(3));
+on("#previewBtn", "click", () => runPreview());
+on("#hearBtn", "click", () => runPreview(3));
 
 // ---------- submit ----------
 function side(s) {
@@ -321,7 +324,7 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
-$("#again").addEventListener("click", () => location.reload());
+on("#again", "click", () => location.reload());
 
 getStore().then((s) => {
   if (s.mode === "demo") { const m = $("#mode"); m.hidden = false; m.textContent = "demo mode"; }

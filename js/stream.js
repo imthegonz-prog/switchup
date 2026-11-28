@@ -198,7 +198,8 @@ function renderCard() {
     const img = document.createElement("img"); img.src = it.avatar; img.alt = ""; by.append(img);
   }
   const who = document.createElement("span");
-  who.textContent = "from " + (it.author || "anon") + (it.twitchId ? "" : " (not verified)") + " · " + (STYLES[it.style] ? STYLES[it.style].name : "Hard cut");
+  const crowd = (it.likes || it.dislikes || it.hearts) ? ` · ${it.likes || 0} likes, ${it.dislikes || 0} dislikes, ${it.hearts || 0} hearts` : "";
+  who.textContent = "from " + (it.author || "anon") + (it.twitchId ? "" : " (not verified)") + " · " + (STYLES[it.style] ? STYLES[it.style].name : "Hard cut") + crowd;
   by.append(who);
   $("#cA").textContent = (it.a && it.a.title) || "Song A";
   $("#cB").textContent = (it.b && it.b.title) || "Song B";
@@ -256,18 +257,19 @@ store.watchSite((s) => {
 $("#openBtn").addEventListener("click", () => store.setOpen(!siteOpen).catch(fail));
 
 // start last so everything above exists before data shows up
-store.onAuth((u) => {
+// (guest accounts from the Listen page count as logged out here)
+store.onAuth(async (u) => {
   if (S.unsub) { S.unsub(); S.unsub = null; }
   $("#uid").hidden = true;
-  if (!u) { gate("Only the host can open the queue."); return; }
+  if (!u || u.anon) { gate("Only the host can open the queue."); return; }
+  if (!(await store.isHost())) {
+    gate("You're logged in, but this account isn't set as a host yet.");
+    $("#outBtn").hidden = false;
+    const id = $("#uid"); id.hidden = false; id.textContent = "Account ID: " + u.uid;
+    return;
+  }
   $("#outBtn").hidden = store.mode === "demo";
   $("#openBtn").hidden = false;
   $("#gate").hidden = true; $("#app").hidden = false;
-  S.unsub = store.watch(onItems, (err) => {
-    console.error(err);
-    gate("You're logged in, but this account isn't set as a host yet.");
-    $("#openBtn").hidden = true;
-    $("#outBtn").hidden = false;
-    const id = $("#uid"); id.hidden = false; id.textContent = "Account ID: " + u.uid;
-  });
+  S.unsub = store.watch(onItems, (err) => { console.error(err); status("Lost connection to the queue. Refresh the page."); });
 });

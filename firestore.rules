@@ -53,15 +53,69 @@ service cloud.firestore {
               && d.avatar.matches('^https://static-cdn[.]jtvnw[.]net/.*')));
     }
 
-    // anyone can send one in (while open), only hosts can see/rate/delete
+    // ---- votes: each visitor has one vote doc per transition, and the
+    // like/dislike/heart counters on the transition can only move by what
+    // that one vote changed. ----
+    function votePath(id) {
+      return /databases/$(database)/documents/transitions/$(id)/votes/$(request.auth.uid);
+    }
+    function had(id, k) {
+      return exists(votePath(id)) && get(votePath(id)).data.get(k, false) == true;
+    }
+    function has(id, k) {
+      return existsAfter(votePath(id)) && getAfter(votePath(id)).data.get(k, false) == true;
+    }
+    function moved(id, k) {
+      return (has(id, k) ? 1 : 0) - (had(id, k) ? 1 : 0);
+    }
+    function validCount(id) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return request.auth != null
+        && after.diff(before).affectedKeys().hasOnly(['likes', 'dislikes', 'hearts'])
+        && after.get('likes', 0) == before.get('likes', 0) + moved(id, 'like')
+        && after.get('dislikes', 0) == before.get('dislikes', 0) + moved(id, 'dislike')
+        && after.get('hearts', 0) == before.get('hearts', 0) + moved(id, 'heart');
+    }
+    function validVote(v) {
+      return v.keys().hasOnly(['like', 'dislike', 'heart'])
+        && v.keys().hasAll(['like', 'dislike', 'heart'])
+        && v.like is bool && v.dislike is bool && v.heart is bool
+        && !(v.like && v.dislike);
+    }
+    function voteDelta(k) {
+      return (request.resource.data[k] ? 1 : 0) - ((resource != null && resource.data.get(k, false)) ? 1 : 0);
+    }
+    function countsFollow(id) {
+      let p = /databases/$(database)/documents/transitions/$(id);
+      return getAfter(p).data.get('likes', 0) == get(p).data.get('likes', 0) + voteDelta('like')
+        && getAfter(p).data.get('dislikes', 0) == get(p).data.get('dislikes', 0) + voteDelta('dislike')
+        && getAfter(p).data.get('hearts', 0) == get(p).data.get('hearts', 0) + voteDelta('heart');
+    }
+
+    // anyone can read and vote, anyone can send one in (while open),
+    // only hosts can rate/delete
     match /transitions/{id} {
+      allow read: if true;
       allow create: if isOpen() && validNew(request.resource.data);
-      allow read, update, delete: if isHost();
+      allow update: if isHost() || validCount(id);
+      allow delete: if isHost();
+
+      match /votes/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && validVote(request.resource.data) && countsFollow(id);
+      }
     }
 
     match /settings/{doc} {
       allow read: if true;
       allow write: if isHost();
+    }
+
+    // the stream page reads this to check if you're a host
+    match /hostcheck/{doc} {
+      allow read: if isHost();
     }
   }
 }

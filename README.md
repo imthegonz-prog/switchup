@@ -3,6 +3,7 @@
 Chat sends in song transitions (two YouTube videos + where they switch) and I react to them on stream.
 
 - Send one in: https://imthegonz-prog.github.io/switchup/
+- Listen + vote: https://imthegonz-prog.github.io/switchup/listen.html (likes, dislikes, hearts, on-fire, leaderboard)
 - Stream page: https://imthegonz-prog.github.io/switchup/stream (host login)
 
 ## Stream page keys
@@ -18,6 +19,12 @@ Chat sends in song transitions (two YouTube videos + where they switch) and I re
 | B | start song B if it gets stuck |
 
 "Submissions: open" up top turns sending on/off.
+
+## Listen page
+
+Anyone can play transitions and like / dislike / heart them (one vote each, they get a silent guest login).
+Score = likes + 2x hearts - dislikes. "Hot" weighs that against how old it is, and the top 3 hot ones
+with a score of 5+ get the on fire tag. Tweak FIRE_MIN / FIRE_SLOTS at the top of `js/listen.js`.
 
 ## Setup notes
 

@@ -43,26 +43,54 @@
   </section>
 
   <div id="form">
-    <div class="decks">
-      <section class="deck" data-side="a">
-        <div class="deck-head"><span class="tag">A</span><div><h2>First song</h2><p class="vt">Paste a YouTube link</p></div></div>
-        <form class="load"><input name="url" inputmode="url" placeholder="youtube.com/watch?v=..." autocomplete="off" aria-label="Song A YouTube link"><button class="btn">Load</button></form>
-        <div class="screen"><div class="ph">nothing loaded yet</div></div>
-        <p class="err" hidden></p>
-        <div class="cues"></div>
-        <label class="volrow">Volume <input type="range" min="0" max="100" value="100"><output>100</output></label>
-      </section>
+    <section class="panel songs">
+      <div class="links">
+        <div class="link-in" data-side="a">
+          <span class="tag">A</span>
+          <div class="link-box">
+            <input id="urlA" inputmode="url" autocomplete="off" placeholder="First song: paste a YouTube link" aria-label="First song YouTube link">
+            <small class="vt" id="titleA"></small>
+          </div>
+        </div>
+        <div class="link-in" data-side="b">
+          <span class="tag b">B</span>
+          <div class="link-box">
+            <input id="urlB" inputmode="url" autocomplete="off" placeholder="Song it switches to: paste a YouTube link" aria-label="Second song YouTube link">
+            <small class="vt" id="titleB"></small>
+          </div>
+        </div>
+      </div>
 
-      <section class="deck" data-side="b">
-        <div class="deck-head"><span class="tag">B</span><div><h2>Song it switches to</h2><p class="vt">Paste a YouTube link</p></div></div>
-        <form class="load"><input name="url" inputmode="url" placeholder="youtube.com/watch?v=..." autocomplete="off" aria-label="Song B YouTube link"><button class="btn">Load</button></form>
-        <div class="screen"><div class="ph">nothing loaded yet</div></div>
-        <p class="err" hidden></p>
-        <div class="cues"></div>
-        <label class="volrow">Volume <input type="range" min="0" max="100" value="100"><output>100</output></label>
-      </section>
-    </div>
-    <p class="tip">Tip: links with a timestamp (like <code>&amp;t=83</code>) work. For song A that sets the switch, for song B it sets where it drops in.</p>
+      <div class="tl-head">
+        <div>
+          <h2>Line them up</h2>
+          <p class="sub">Drag each song left or right until the part you want hits the line. A plays up to the line, B takes over from it.</p>
+        </div>
+        <div class="tl-tools">
+          <div class="zoom" role="group" aria-label="Zoom"><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="1" aria-label="Zoom in">+</button></div>
+          <button class="btn accent" id="hearBtn" type="button">Hear the switch</button>
+        </div>
+      </div>
+
+      <div class="tl" id="tl">
+        <div class="lane" data-side="a" tabindex="0" aria-label="Song A. Drag, or use the arrow keys to nudge.">
+          <div class="bar"><div class="ticks"></div><div class="region"><span class="grip" title="Drag to start earlier or later"></span></div></div>
+          <div class="lane-ph">Paste the first song's link up top</div>
+        </div>
+        <div class="lane" data-side="b" tabindex="0" aria-label="Song B. Drag, or use the arrow keys to nudge.">
+          <div class="bar"><div class="ticks"></div><div class="region"><span class="grip" title="Drag to end earlier or later"></span></div></div>
+          <div class="lane-ph">Paste the second song's link up top</div>
+        </div>
+        <div class="switch-line" aria-hidden="true"><span>switch</span></div>
+      </div>
+      <div class="tl-read"><span id="readA"></span><span id="readB"></span></div>
+      <p class="err" id="songErr" hidden></p>
+      <details class="extra"><summary>Volume</summary>
+        <label class="volrow a">A <input type="range" id="volA" min="0" max="100" value="100"><output id="volAOut">100</output></label>
+        <label class="volrow b">B <input type="range" id="volB" min="0" max="100" value="100"><output id="volBOut">100</output></label>
+      </details>
+    </section>
+    <div class="probes" aria-hidden="true"><div id="probeA"></div><div id="probeB"></div></div>
 
     <section class="panel">
       <h2>How should it switch?</h2>

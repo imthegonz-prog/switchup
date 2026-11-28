@@ -242,6 +242,15 @@ function build() {
   return { a: side(a), b: side(b), style, fade: style === "cut" ? 0 : +fade.value };
 }
 
+// "Coldplay - Hymn For The Weekend (Official Video)" -> "Hymn For The Weekend"
+function shortTitle(t, fallback) {
+  let s = String(t || "").replace(/\s*[([][^)\]]*[)\]]/g, "").replace(/\s*\|.*$/, "").trim();
+  const dash = s.split(" - ");
+  if (dash.length > 1) s = dash.slice(1).join(" - ").trim();
+  if (!s) s = fallback;
+  return s.length > 37 ? s.slice(0, 36).trim() + "…" : s;
+}
+
 const lastSent = () => { try { return +localStorage.getItem("su_last") || 0; } catch { return 0; } };
 
 const form = $("#submitForm"), errEl = $("#submitErr"), btn = $("#submitBtn");
@@ -253,17 +262,16 @@ form.addEventListener("submit", async (e) => {
   const wait = Math.ceil((lastSent() + COOLDOWN - Date.now()) / 1000);
   if (wait > 0) return fail(`Hold up, you can send another in ${wait}s.`);
   const t = build();
-  const title = $("#title").value.trim(), note = $("#note").value.trim();
   const author = (tw && tw.name) || $("#author").value.trim();
   if (t.error) return fail(t.error);
   if (!author) { fail("Connect Twitch or type a name up top so we know who made it."); $("#twStep").scrollIntoView({ behavior: "smooth" }); return; }
-  if (!title) return fail("Give it a name.");
   if (!previewed && !btn.dataset.warned) { btn.dataset.warned = "1"; return fail("You haven't previewed it yet. Hit Send again if you're sure."); }
   btn.disabled = true; btn.textContent = "Sending…";
   try {
     const store = await getStore();
     const extra = tw ? { twitchId: tw.id, ...(tw.pic ? { avatar: tw.pic } : {}) } : {};
-    await store.add({ title: title.slice(0, 80), author: author.slice(0, 40), note: note.slice(0, 200), ...t, ...extra });
+    const title = `${shortTitle(t.a.title, "Song A")} into ${shortTitle(t.b.title, "Song B")}`.slice(0, 80);
+    await store.add({ title, author: author.slice(0, 40), note: "", ...t, ...extra });
     try { localStorage.setItem("su_last", String(Date.now())); if (!tw) localStorage.setItem("su_author", author); } catch {}
     preview.stop();
     $("#form").hidden = true; $("#twStep").hidden = true; $("#done").hidden = false;

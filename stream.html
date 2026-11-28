@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>SwitchUp | Stream</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111014%27/%3E%3Cpath d=%27M5 10h11v12%27 stroke=%27%23ff7a1a%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cpath d=%27M16 22V10h11%27 stroke=%27%2322d3b6%27 stroke-width=%274%27 fill=%27none%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="streampage">
+<header class="top">
+  <a class="brand" href="./">SWITCH<span>UP</span></a>
+  <span class="mode" id="mode" hidden></span>
+  <div class="top-r">
+    <button class="btn sm toggle" id="openBtn" type="button" hidden>Submissions: open</button>
+    <label class="slider small inline">Sync <input type="range" id="lead" min="0" max="0.5" step="0.01"><output id="leadOut"></output></label>
+    <button class="btn sm ghost" id="cleanBtn" type="button">Clean view <kbd>H</kbd></button>
+    <button class="btn sm ghost" id="outBtn" type="button" hidden>Sign out</button>
+  </div>
+</header>
+
+<section id="gate" class="gate" hidden>
+  <h1>Host login</h1>
+  <p id="gateMsg">Only the host can open the queue.</p>
+  <button class="btn big twitch" id="inBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2 2.5 6v14H7v2.5h2.5L12 20h3.5l5-5V2H4Zm15 12-3 3h-4l-2.5 2.5V17H6V4h13v10Zm-3-7h-2v5h2V7Zm-5 0H9v5h2V7Z"/></svg>Log in with Twitch</button>
+  <p><button class="link" id="inGoogle" type="button">use Google instead</button></p>
+  <p class="uid" id="uid" hidden></p>
+</section>
+
+<main id="app" class="studio" hidden>
+  <section class="main-col">
+    <div class="stage big" id="stage">
+      <div class="card" id="card">
+        <div class="card-in">
+          <p class="kicker" id="cKicker">Queue's empty</p>
+          <h1 id="cTitle">No transitions yet</h1>
+          <div class="by" id="cBy"></div>
+          <div class="pair"><span class="tag">A</span><span id="cA"></span></div>
+          <div class="pair"><span class="tag b">B</span><span id="cB"></span></div>
+          <p class="note" id="cNote" hidden></p>
+          <p class="status" id="cStatus"></p>
+        </div>
+      </div>
+    </div>
+    <div class="timeline"><div class="bar" id="tlBar"></div><div class="mark" id="tlMark"></div></div>
+
+    <div class="controls">
+      <button class="btn big accent" id="playBtn" type="button">Play <kbd>Space</kbd></button>
+      <button class="btn big" id="replayBtn" type="button">Run back the switch <kbd>R</kbd></button>
+      <button class="btn big" id="nextBtn" type="button">Next <kbd>N</kbd></button>
+      <div class="score" id="score" aria-label="Score"><span>Rate it</span></div>
+      <div class="ctl-r">
+        <button class="btn sm ghost" id="skipBtn" type="button">Skip <kbd>S</kbd></button>
+        <button class="btn sm ghost" id="requeueBtn" type="button" hidden>Put back in queue</button>
+        <button class="btn sm danger" id="delBtn" type="button">Delete</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="new" aria-selected="true">Up next <span id="nNew">0</span></button>
+      <button role="tab" data-tab="played" aria-selected="false">Played <span id="nPlayed">0</span></button>
+    </div>
+    <ol class="queue" id="queue"></ol>
+    <p class="empty" id="empty">Nothing yet. Drop the link in chat.</p>
+    <div class="share">Link for chat: <code id="submitUrl"></code> <button class="btn sm ghost" id="copyBtn" type="button">Copy</button></div>
+  </aside>
+</main>
+
+<script type="module" src="js/stream.js"></script>
+</body>
+</html>

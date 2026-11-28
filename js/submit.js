@@ -1,23 +1,14 @@
-import { makePlayer, parseVideo, fmt, parseTime, ytErrorText } from "./yt.js";
+import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js";
 import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js";
 import { getStore } from "./store.js";
 import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const r1 = (x) => Math.round(x * 10) / 10;
-const MAX_CLIP = 600;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const COOLDOWN = 60e3;
-
-const CUES = {
-  a: [
-    { k: "start", label: "Start at", hint: "Give it a few seconds of build-up" },
-    { k: "end", label: "Switch at", hint: "The exact moment song B takes over" },
-  ],
-  b: [
-    { k: "start", label: "Drop in at", hint: "Where song B starts" },
-    { k: "end", label: "End at", hint: "Where the whole thing stops" },
-  ],
-};
+const ZOOMS = [3, 6, 12, 24, 48, 96]; // pixels per second
+let zoom = 2;
 
 let style = "cut";
 let siteOpen = true;
@@ -26,12 +17,9 @@ let tw = null;
 // ---------- who's submitting ----------
 function renderWho() {
   const step = $("#twStep"), input = $("#author");
-  step.classList.toggle("linked", !!tw);
   input.hidden = !!tw;
   $("#twBtn").hidden = !!tw;
   step.querySelector(".or").hidden = !!tw;
-  const who = $("#who");
-  who.replaceChildren();
   let chip = step.querySelector(".tw-chip");
   if (chip) chip.remove();
   if (!tw) return;
@@ -58,109 +46,160 @@ try { tw = pendingTwitch() || savedTwitch(); } catch (e) { tw = savedTwitch(); }
 try { const a = localStorage.getItem("su_author"); if (a) $("#author").value = a; } catch {}
 renderWho();
 
-// ---------- decks ----------
-const decks = { a: mkDeck("a"), b: mkDeck("b") };
+// ---------- the two songs ----------
+// t = the moment in that song that sits on the switch line.
+// A plays [t - lead, t], B plays [t, t + tail].
+const songs = {
+  a: { side: "a", videoId: null, bad: false, title: "", dur: 0, t: 0, lead: 8, tail: 0, vol: 100, token: 0, player: null },
+  b: { side: "b", videoId: null, bad: false, title: "", dur: 0, t: 0, lead: 0, tail: 15, vol: 100, token: 0, player: null },
+};
 
-function mkDeck(side) {
-  const el = $(`.deck[data-side="${side}"]`);
-  const d = { side, el, player: null, videoId: null, bad: false, title: "", start: 0, end: 0, vol: 100, token: 0 };
-  const cues = $(".cues", el);
-  cues.innerHTML = CUES[side].map((c) => `
-    <div class="cue" data-k="${c.k}">
-      <div class="cue-l"><b>${c.label}</b><small>${c.hint}</small></div>
-      <div class="cue-c">
-        <button type="button" class="nudge" data-n="-1" aria-label="Back 1 second">-1</button>
-        <button type="button" class="nudge" data-n="-0.1" aria-label="Back a tenth">-.1</button>
-        <input class="time" aria-label="${c.label}" inputmode="decimal" value="0:00.0">
-        <button type="button" class="nudge" data-n="0.1" aria-label="Forward a tenth">+.1</button>
-        <button type="button" class="nudge" data-n="1" aria-label="Forward 1 second">+1</button>
-      </div>
-      <div class="cue-r"><button type="button" class="btn sm now">Use current time</button><button type="button" class="btn sm ghost jump">Listen</button></div>
-    </div>`).join("");
-  cues.classList.add("off");
-
-  const input = $("input[name=url]", el);
-  $("form.load", el).addEventListener("submit", (e) => { e.preventDefault(); load(d, input.value); });
-  input.addEventListener("paste", () => setTimeout(() => load(d, input.value), 0));
-
-  cues.addEventListener("click", (e) => {
-    const row = e.target.closest(".cue"); if (!row || !d.player) return;
-    const k = row.dataset.k;
-    if (e.target.matches(".nudge")) setCue(d, k, d[k] + parseFloat(e.target.dataset.n));
-    else if (e.target.matches(".now")) setCue(d, k, d.player.getCurrentTime());
-    else if (e.target.matches(".jump")) {
-      const pre = k === "end" ? 4 : 0; // for end points, play the lead-up
-      preview.stop();
-      d.player.seekTo(Math.max(0, d[k] - pre), true); d.player.playVideo();
-    }
-  });
-  cues.addEventListener("change", (e) => {
-    if (!e.target.matches(".time")) return;
-    const v = parseTime(e.target.value);
-    if (isFinite(v)) setCue(d, e.target.closest(".cue").dataset.k, v); else renderCues(d);
-  });
-
-  const vol = $(".volrow input", el), out = $(".volrow output", el);
-  vol.addEventListener("input", () => {
-    d.vol = +vol.value; out.textContent = vol.value;
-    try { d.player && d.player.setVolume(d.vol); } catch {}
-  });
-  return d;
+function times(s) {
+  if (s.side === "a") return { start: r1(Math.max(0, s.t - s.lead)), end: r1(s.t) };
+  return { start: r1(s.t), end: r1(Math.min(s.dur, s.t + s.tail)) };
 }
 
-function setCue(d, k, v) {
-  v = r1(Math.max(0, v));
-  const dur = d.player && d.player.getDuration ? d.player.getDuration() : 0;
-  if (dur > 0) v = Math.min(v, r1(dur));
-  d[k] = v;
-  if (d.side === "a" && k === "end" && d.start >= d.end) d.start = Math.max(0, r1(d.end - 10));
-  if (d.side === "b" && k === "start" && d.end <= d.start) d.end = r1(d.start + 20);
-  renderCues(d);
-}
+function setErr(msg) { const e = $("#songErr"); e.textContent = msg || ""; e.hidden = !msg; }
 
-function renderCues(d) {
-  for (const row of d.el.querySelectorAll(".cue")) {
-    const inp = $(".time", row);
-    if (document.activeElement !== inp) inp.value = fmt(d[row.dataset.k]);
-  }
-  const len = d.end - d.start;
-  const bad = d.videoId && (len <= 0 || len > MAX_CLIP);
-  d.el.classList.toggle("warn", !!bad);
-  if (bad) showErr(d, len <= 0 ? "The end has to come after the start." : "Keep each clip under 10 minutes.");
-  else if (!d.bad) hideErr(d);
-}
-
-function showErr(d, msg) { const p = $(".err", d.el); p.textContent = msg; p.hidden = false; }
-function hideErr(d) { $(".err", d.el).hidden = true; }
-
-async function load(d, url) {
+async function load(side, url) {
+  const s = songs[side];
   const v = parseVideo(url);
-  if (!v) { showErr(d, "That's not a YouTube link."); return; }
-  if (v.id === d.videoId && !d.bad) return;
-  const tok = ++d.token;
-  hideErr(d);
-  try { d.player && d.player.destroy(); } catch {}
-  d.player = null; d.videoId = null; d.bad = false;
-  const screen = $(".screen", d.el);
-  screen.innerHTML = "<div></div>";
-  $(".vt", d.el).textContent = "Loading…";
-  const p = await makePlayer(screen.firstChild, {
-    videoId: v.id, controls: 1, start: v.t || 0,
-    onError: (code) => { if (tok !== d.token) return; d.bad = true; showErr(d, ytErrorText(code)); $(".vt", d.el).textContent = "Can't use this one"; },
-  });
-  if (tok !== d.token) { try { p.destroy(); } catch {} return; }
-  d.player = p; d.videoId = v.id;
-  try { p.setVolume(d.vol); } catch {}
-  if (d.side === "a") { d.end = v.t != null ? v.t : 30; d.start = Math.max(0, d.end - 10); }
-  else { d.start = v.t || 0; d.end = d.start + 20; }
-  d.el.querySelector(".cues").classList.remove("off");
-  renderCues(d);
-  for (let i = 0; i < 30 && tok === d.token; i++) {
-    const data = (p.getVideoData && p.getVideoData()) || {};
-    if (data.title) { d.title = data.title; break; }
-    await new Promise((r) => setTimeout(r, 200));
+  const label = $(side === "a" ? "#titleA" : "#titleB");
+  if (!url.trim()) return;
+  if (!v) { label.textContent = "That's not a YouTube link."; label.classList.add("bad"); return; }
+  if (v.id === s.videoId && !s.bad) return;
+  const tok = ++s.token;
+  label.classList.remove("bad");
+  label.textContent = "Loading…";
+  setErr("");
+  try { s.player && s.player.destroy(); } catch {}
+  Object.assign(s, { player: null, videoId: null, bad: false, title: "", dur: 0 });
+  renderLane(side);
+  const box = $(side === "a" ? "#probeA" : "#probeB");
+  box.innerHTML = "<div></div>";
+  let p;
+  try {
+    p = await makePlayer(box.firstChild, {
+      videoId: v.id, controls: 0,
+      onError: (code) => { if (tok !== s.token) return; s.bad = true; label.textContent = ytErrorText(code); label.classList.add("bad"); renderLane(side); },
+    });
+  } catch (e) {
+    if (tok === s.token) { label.textContent = ytErrorText("load"); label.classList.add("bad"); }
+    return;
   }
-  if (tok === d.token && !d.bad) $(".vt", d.el).textContent = d.title || "Loaded";
+  if (tok !== s.token) { try { p.destroy(); } catch {} return; }
+  s.player = p; s.videoId = v.id;
+  // duration + title show up a beat after the player is ready
+  for (let i = 0; i < 40 && tok === s.token && !s.bad; i++) {
+    const d = p.getDuration ? p.getDuration() : 0;
+    const data = (p.getVideoData && p.getVideoData()) || {};
+    if (d > 0 && data.title) { s.dur = d; s.title = data.title; break; }
+    if (d > 0) s.dur = d;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (tok !== s.token || s.bad) return;
+  if (!s.dur) { s.bad = true; label.textContent = "Couldn't read that video's length. Try another link."; label.classList.add("bad"); return; }
+  if (side === "a") s.t = clamp(v.t != null ? v.t : Math.min(45, s.dur / 2), 1, s.dur);
+  else s.t = clamp(v.t || 0, 0, Math.max(0, s.dur - 1));
+  label.textContent = s.title || "Loaded";
+  markEdited();
+  renderLane(side);
+}
+
+for (const side of ["a", "b"]) {
+  const input = $(side === "a" ? "#urlA" : "#urlB");
+  input.addEventListener("change", () => load(side, input.value));
+  input.addEventListener("paste", () => setTimeout(() => load(side, input.value), 0));
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); load(side, input.value); } });
+}
+
+// ---------- timeline ----------
+const tickKey = { a: "", b: "" };
+
+function tickStep(pps) {
+  // aim for a label roughly every 90px
+  return [1, 2, 5, 10, 15, 30, 60, 120].find((s) => s * pps >= 90) || 120;
+}
+
+function renderLane(side) {
+  const s = songs[side];
+  const lane = $(`.lane[data-side="${side}"]`);
+  const bar = $(".bar", lane), region = $(".region", lane), ticks = $(".ticks", lane);
+  const ready = s.dur > 0 && !s.bad;
+  lane.classList.toggle("empty", !ready);
+  if (!ready) { readout(); return; }
+  const pps = ZOOMS[zoom];
+  const center = lane.clientWidth / 2;
+  bar.style.width = s.dur * pps + "px";
+  bar.style.transform = `translateX(${center - s.t * pps}px)`;
+  const { start, end } = times(s);
+  region.style.left = start * pps + "px";
+  region.style.width = Math.max(2, (end - start) * pps) + "px";
+  const key = s.dur + ":" + pps;
+  if (tickKey[side] !== key) {
+    tickKey[side] = key;
+    const step = tickStep(pps);
+    ticks.style.setProperty("--step", step * pps + "px");
+    const labels = [];
+    for (let x = 0; x <= s.dur; x += step) labels.push(`<span style="left:${x * pps}px">${fmt(x).replace(/\.0$/, "")}</span>`);
+    ticks.innerHTML = labels.join("");
+  }
+  readout();
+}
+
+function readout() {
+  const a = songs.a, b = songs.b;
+  const ta = times(a), tb = times(b);
+  $("#readA").textContent = a.dur && !a.bad ? `A plays ${fmt(ta.start)} to ${fmt(ta.end)}` : "";
+  $("#readB").textContent = b.dur && !b.bad ? `B plays ${fmt(tb.start)} to ${fmt(tb.end)}` : "";
+}
+
+const renderAll = () => { renderLane("a"); renderLane("b"); };
+new ResizeObserver(renderAll).observe($("#tl"));
+
+let drag = null;
+for (const lane of document.querySelectorAll(".lane")) {
+  const side = lane.dataset.side;
+  lane.addEventListener("pointerdown", (e) => {
+    const s = songs[side];
+    if (!s.dur || s.bad || e.button > 0) return;
+    e.preventDefault();
+    lane.setPointerCapture(e.pointerId);
+    lane.focus({ preventScroll: true });
+    drag = { side, grip: !!e.target.closest(".grip"), x: e.clientX, t: s.t, lead: s.lead, tail: s.tail };
+    lane.classList.add("dragging");
+  });
+  lane.addEventListener("pointermove", (e) => {
+    if (!drag || drag.side !== side) return;
+    const s = songs[side], dx = (e.clientX - drag.x) / ZOOMS[zoom];
+    if (!drag.grip) s.t = side === "a" ? clamp(drag.t - dx, 1, s.dur) : clamp(drag.t - dx, 0, s.dur - 1);
+    else if (side === "a") s.lead = clamp(drag.lead - dx, 1, Math.min(60, s.t));
+    else s.tail = clamp(drag.tail + dx, 1, Math.min(120, s.dur - s.t));
+    s.t = r1(s.t); s.lead = r1(s.lead); s.tail = r1(s.tail);
+    renderLane(side);
+  });
+  const end = () => { if (drag && drag.side === side) { drag = null; lane.classList.remove("dragging"); markEdited(); } };
+  lane.addEventListener("pointerup", end);
+  lane.addEventListener("pointercancel", end);
+  lane.addEventListener("keydown", (e) => {
+    const s = songs[side];
+    if (!s.dur || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 1 : 0.1) * (e.key === "ArrowLeft" ? 1 : -1); // left arrow slides the song left
+    s.t = r1(side === "a" ? clamp(s.t + step, 1, s.dur) : clamp(s.t + step, 0, s.dur - 1));
+    renderLane(side);
+    markEdited();
+  });
+}
+
+for (const b of document.querySelectorAll(".zoom button")) {
+  b.addEventListener("click", () => { zoom = clamp(zoom + +b.dataset.z, 0, ZOOMS.length - 1); renderAll(); });
+}
+
+for (const side of ["a", "b"]) {
+  const up = side.toUpperCase();
+  const vol = $("#vol" + up), out = $("#vol" + up + "Out");
+  vol.addEventListener("input", () => { songs[side].vol = +vol.value; out.textContent = vol.value; markEdited(); });
 }
 
 // ---------- switch style ----------
@@ -174,10 +213,11 @@ stylesEl.addEventListener("click", (e) => {
   style = b.dataset.k;
   for (const x of stylesEl.children) x.setAttribute("aria-checked", x.dataset.k === style);
   $("#fadeRow").hidden = style === "cut";
+  markEdited();
 });
 $("#fadeRow").hidden = true;
 const fade = $("#fade");
-fade.addEventListener("input", () => { $("#fadeOut").textContent = (+fade.value).toFixed(1) + "s"; });
+fade.addEventListener("input", () => { $("#fadeOut").textContent = (+fade.value).toFixed(1) + "s"; markEdited(); });
 
 // ---------- preview ----------
 const lead = $("#lead");
@@ -206,40 +246,37 @@ const preview = new TransitionPlayer(stageBox, {
       : `Song ${side.toUpperCase()}: ${ytErrorText(code)}`;
   },
 });
-let previewKey = "";
 let previewed = false;
+
+function markEdited() { if (playing(preview.phase)) preview.stop(); }
 
 async function runPreview(before) {
   if (playing(preview.phase)) { preview.stop(); return; }
   const t = build();
-  if (t.error) { stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
-  for (const d of Object.values(decks)) try { d.player.pauseVideo(); } catch {}
-  const key = JSON.stringify([t.a, t.b, t.style, t.fade]);
-  if (key !== previewKey || preview.phase === "idle" || preview.phase === "error") {
-    previewKey = key;
-    if (!(await preview.load(t))) return;
-  }
+  if (t.error) { setErr(t.error); stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
+  setErr("");
+  if (!preview.retime(t)) { if (!(await preview.load(t))) return; }
   previewed = true;
   preview.play(before);
 }
 $("#previewBtn").addEventListener("click", () => runPreview());
 $("#switchBtn").addEventListener("click", () => runPreview(3));
+$("#hearBtn").addEventListener("click", () => runPreview(3));
 
 // ---------- submit ----------
-function side(d) {
-  return { videoId: d.videoId, title: (d.title || "").slice(0, 150), start: r1(d.start), end: r1(d.end), vol: Math.round(d.vol) };
+function side(s) {
+  const { start, end } = times(s);
+  return { videoId: s.videoId, title: (s.title || "").slice(0, 150), start, end, vol: Math.round(s.vol) };
 }
 
 function build() {
-  const { a, b } = decks;
-  if (!a.videoId || a.bad) return { error: "Load a video that works for song A first." };
-  if (!b.videoId || b.bad) return { error: "Load a video that works for song B first." };
-  for (const d of [a, b]) {
-    const len = d.end - d.start;
-    if (len <= 0) return { error: `Song ${d.side.toUpperCase()}: the end has to come after the start.` };
-    if (len > MAX_CLIP) return { error: `Song ${d.side.toUpperCase()}: keep it under 10 minutes.` };
-  }
-  return { a: side(a), b: side(b), style, fade: style === "cut" ? 0 : +fade.value };
+  const { a, b } = songs;
+  if (!a.videoId || a.bad || !a.dur) return { error: "Paste a working link for the first song." };
+  if (!b.videoId || b.bad || !b.dur) return { error: "Paste a working link for the song it switches to." };
+  const sa = side(a), sb = side(b);
+  if (sa.end <= sa.start) return { error: "Slide song A to the left a little so there's some of it before the line." };
+  if (sb.end <= sb.start) return { error: "Slide song B to the right a little so there's some of it after the line." };
+  return { a: sa, b: sb, style, fade: style === "cut" ? 0 : +fade.value };
 }
 
 // "Coldplay - Hymn For The Weekend (Official Video)" -> "Hymn For The Weekend"
@@ -265,7 +302,7 @@ form.addEventListener("submit", async (e) => {
   const author = (tw && tw.name) || $("#author").value.trim();
   if (t.error) return fail(t.error);
   if (!author) { fail("Connect Twitch or type a name up top so we know who made it."); $("#twStep").scrollIntoView({ behavior: "smooth" }); return; }
-  if (!previewed && !btn.dataset.warned) { btn.dataset.warned = "1"; return fail("You haven't previewed it yet. Hit Send again if you're sure."); }
+  if (!previewed && !btn.dataset.warned) { btn.dataset.warned = "1"; return fail("You haven't listened to it yet. Hit Send again if you're sure."); }
   btn.disabled = true; btn.textContent = "Sending…";
   try {
     const store = await getStore();
@@ -294,3 +331,4 @@ getStore().then((s) => {
     btn.disabled = !siteOpen;
   });
 });
+renderAll();

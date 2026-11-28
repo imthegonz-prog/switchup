@@ -5,7 +5,7 @@
 //   slam:      B hits full volume, A fades out under it
 //   dip:       A fades out going into the switch, then B hits
 
-import { makePlayer } from "./yt.js";
+import { makePlayer } from "./yt.js?v=8";
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const PLAYING = 1;

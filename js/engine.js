@@ -206,6 +206,18 @@ export class TransitionPlayer {
     }
   }
 
+  // same two videos, new cue points: skip reloading the players
+  retime(t) {
+    const n = normalize(t);
+    if (!this.t || !this.pa || this.phase === "error" || this.phase === "loading"
+      || n.a.videoId !== this.t.a.videoId || n.b.videoId !== this.t.b.videoId) return false;
+    this.halt();
+    this.t = n;
+    this.reset();
+    this.setPhase("ready");
+    return true;
+  }
+
   // if the browser blocked B from autoplaying, a keypress can start it
   kickB() { try { this.pb.unMute(); this.pb.playVideo(); } catch {} }
 }

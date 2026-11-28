@@ -205,7 +205,7 @@ for (const side of ["a", "b"]) {
 // ---------- switch style ----------
 const stylesEl = $("#styles");
 stylesEl.innerHTML = Object.entries(STYLES).map(([k, s]) => `
-  <button type="button" class="style" role="radio" data-k="${k}" aria-checked="${k === style}">
+  <button type="button" class="style" role="radio" data-k="${k}" aria-checked="${k === style}" title="${s.help}">
     ${styleIcon(k)}<b>${s.name}</b><small>${s.help}</small>
   </button>`).join("");
 stylesEl.addEventListener("click", (e) => {
@@ -255,12 +255,12 @@ async function runPreview(before) {
   const t = build();
   if (t.error) { setErr(t.error); stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
   setErr("");
+  $("#previewBox").hidden = false;
   if (!preview.retime(t)) { if (!(await preview.load(t))) return; }
   previewed = true;
   preview.play(before);
 }
 $("#previewBtn").addEventListener("click", () => runPreview());
-$("#switchBtn").addEventListener("click", () => runPreview(3));
 $("#hearBtn").addEventListener("click", () => runPreview(3));
 
 // ---------- submit ----------

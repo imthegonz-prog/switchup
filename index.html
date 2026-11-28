@@ -68,7 +68,8 @@
         </div>
         <div class="tl-tools">
           <div class="zoom" role="group" aria-label="Zoom"><button type="button" data-z="-1" aria-label="Zoom out">&minus;</button><button type="button" data-z="1" aria-label="Zoom in">+</button></div>
-          <button class="btn accent" id="hearBtn" type="button">Hear the switch</button>
+          <button class="btn" id="hearBtn" type="button">Hear the switch</button>
+          <button class="btn accent" id="previewBtn" type="button">Play it</button>
         </div>
       </div>
 
@@ -85,39 +86,30 @@
       </div>
       <div class="tl-read"><span id="readA"></span><span id="readB"></span></div>
       <p class="err" id="songErr" hidden></p>
-      <details class="extra"><summary>Volume</summary>
-        <label class="volrow a">A <input type="range" id="volA" min="0" max="100" value="100"><output id="volAOut">100</output></label>
-        <label class="volrow b">B <input type="range" id="volB" min="0" max="100" value="100"><output id="volBOut">100</output></label>
-      </details>
-    </section>
-    <div class="probes" aria-hidden="true"><div id="probeA"></div><div id="probeB"></div></div>
 
-    <section class="panel">
-      <h2>How should it switch?</h2>
-      <div class="styles" id="styles" role="radiogroup" aria-label="Transition style"></div>
-      <label class="slider" id="fadeRow">Fade length
-        <input type="range" id="fade" min="0.5" max="8" step="0.5" value="2"><output id="fadeOut">2.0s</output></label>
-    </section>
-
-    <section class="panel">
-      <div class="row-head"><h2>Preview</h2>
-        <div class="row-btns"><button id="switchBtn" class="btn" type="button">Just the switch</button><button id="previewBtn" class="btn big accent" type="button">Play it</button></div>
+      <div class="mix">
+        <div class="styles compact" id="styles" role="radiogroup" aria-label="How it switches"></div>
+        <label class="slider small" id="fadeRow">Fade <input type="range" id="fade" min="0.5" max="8" step="0.5" value="2"><output id="fadeOut">2.0s</output></label>
       </div>
-      <div class="stage" id="stage"><div class="stage-msg" id="stageMsg">Load both songs, then hit play.</div></div>
-      <div class="timeline" aria-hidden="true"><div class="bar" id="tlBar"></div><div class="mark" id="tlMark"></div></div>
-      <details class="sync"><summary>Song B coming in late?</summary>
-        <label class="slider small">Sync <input type="range" id="lead" min="0" max="0.5" step="0.01"><output id="leadOut"></output></label>
-        <p class="hint">YouTube takes a split second to start the second video. Bump this up if B lands late on your computer. It only changes your preview, not what you send.</p>
-      </details>
-    </section>
 
-    <section class="panel">
-      <h2>Send it</h2>
-      <form id="submitForm" class="fields" novalidate>
-        <p class="err" id="submitErr" hidden></p>
+      <div class="preview" id="previewBox" hidden>
+        <div class="stage" id="stage"><div class="stage-msg" id="stageMsg">Loading both videos…</div></div>
+        <div class="timeline" aria-hidden="true"><div class="bar" id="tlBar"></div><div class="mark" id="tlMark"></div></div>
+      </div>
+
+      <details class="extra"><summary>More options</summary>
+        <label class="volrow a">A volume <input type="range" id="volA" min="0" max="100" value="100"><output id="volAOut">100</output></label>
+        <label class="volrow b">B volume <input type="range" id="volB" min="0" max="100" value="100"><output id="volBOut">100</output></label>
+        <label class="volrow">Sync <input type="range" id="lead" min="0" max="0.5" step="0.01"><output id="leadOut"></output></label>
+        <p class="hint">Sync starts B a hair early if it comes in late on your computer. It only changes your preview.</p>
+      </details>
+
+      <form id="submitForm" class="send" novalidate>
         <button class="btn big accent" id="submitBtn">Send it</button>
+        <p class="err" id="submitErr" hidden></p>
       </form>
     </section>
+    <div class="probes" aria-hidden="true"><div id="probeA"></div><div id="probeB"></div></div>
   </div>
 
   <section id="done" class="panel done" hidden>

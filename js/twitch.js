@@ -1,6 +1,6 @@
 // "Connect Twitch" for viewers. Uses Twitch's own login to grab their
 // username + avatar. No account gets created on our side.
-import { TWITCH_CLIENT_ID } from "./config.js";
+import { TWITCH_CLIENT_ID } from "./config.js?v=8";
 
 const KEY = "su_twitch";
 const HASH = "su_tw_hash";

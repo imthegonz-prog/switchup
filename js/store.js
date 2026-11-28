@@ -1,5 +1,5 @@
 // Data layer. Firestore when there's a config, otherwise localStorage (demo mode).
-import { FIREBASE_CONFIG } from "./config.js";
+import { FIREBASE_CONFIG } from "./config.js?v=8";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 let storePromise;

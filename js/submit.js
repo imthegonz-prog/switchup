@@ -1,5 +1,5 @@
 import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=9";
-import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=9";
+import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=14";
 import { getStore } from "./store.js?v=9";
 import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=9";
 import { findAlternatives, searchUrl } from "./alts.js?v=11";
@@ -120,9 +120,14 @@ async function load(side, url) {
     await new Promise((r) => setTimeout(r, 150));
   }
   if (tok !== s.token || s.bad) return;
-  if (!s.dur) { s.bad = true; label.textContent = "Couldn't read that video's length. Try another link."; label.classList.add("bad"); return; }
+  if (!s.dur) {
+    let live = false; try { live = !!(p.getVideoData() || {}).isLive; } catch {}
+    s.bad = true; label.classList.add("bad"); renderLane(side);
+    label.textContent = live ? "That's a live stream. Use a regular upload of the song instead." : "Couldn't read that video's length. Try another link.";
+    return;
+  }
   if (side === "a") s.t = clamp(v.t != null ? v.t : Math.min(45, s.dur / 2), 1, s.dur);
-  else s.t = clamp(v.t || 0, 0, Math.max(0, s.dur - 1));
+  else s.t = clamp(v.t || 0, 0, Math.max(0, s.dur - 2));
   label.textContent = s.title || "Loaded";
   markEdited();
   renderLane(side);
@@ -250,7 +255,7 @@ for (const lane of document.querySelectorAll(".lane")) {
   lane.addEventListener("pointermove", (e) => {
     if (!drag || drag.side !== side) return;
     const s = songs[side], dx = (e.clientX - drag.x) / ZOOMS[zoom];
-    if (!drag.grip) s.t = side === "a" ? clamp(drag.t - dx, 1, s.dur) : clamp(drag.t - dx, 0, s.dur - 1);
+    if (!drag.grip) s.t = side === "a" ? clamp(drag.t - dx, 1, s.dur) : clamp(drag.t - dx, 0, Math.max(0, s.dur - 2));
     else if (side === "a") s.lead = clamp(drag.lead - dx, 1, Math.min(60, s.t));
     else s.tail = clamp(drag.tail + dx, 1, Math.min(120, s.dur - s.t));
     s.t = r1(s.t); s.lead = r1(s.lead); s.tail = r1(s.tail);
@@ -264,7 +269,7 @@ for (const lane of document.querySelectorAll(".lane")) {
     if (!s.dur || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
     const step = (e.shiftKey ? 1 : 0.1) * (e.key === "ArrowLeft" ? 1 : -1); // left arrow slides the song left
-    s.t = r1(side === "a" ? clamp(s.t + step, 1, s.dur) : clamp(s.t + step, 0, s.dur - 1));
+    s.t = r1(side === "a" ? clamp(s.t + step, 1, s.dur) : clamp(s.t + step, 0, Math.max(0, s.dur - 2)));
     renderLane(side);
     markEdited();
   });
@@ -371,7 +376,7 @@ function build() {
   if (!b.videoId || b.bad || !b.dur) return { error: "Paste a working link for the song it switches to." };
   const sa = side(a), sb = side(b);
   if (sa.end <= sa.start) return { error: "Slide song A to the left a little so there's some of it before the line." };
-  if (sb.end <= sb.start) return { error: "Slide song B to the right a little so there's some of it after the line." };
+  if (sb.end - sb.start < 2) return { error: "Song B barely plays. Slide it right so more of it comes after the line." };
   return { a: sa, b: sb, style, fade: style === "cut" ? 0 : +fade.value };
 }
 

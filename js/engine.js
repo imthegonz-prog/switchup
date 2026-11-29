@@ -167,6 +167,8 @@ export class TransitionPlayer {
   tick() {
     const { a, b, style, fade } = this.t;
     const ph = this.phase;
+    // a fade can't run longer than the clip it happens in
+    const fadeA = Math.min(fade, Math.max(0.1, a.end - a.start)), fadeB = Math.min(fade, Math.max(0.1, b.end - b.start));
     if (ph === "A") {
       if (this.st.a !== PLAYING && this.st.a !== ENDED && !this.stalled && Date.now() - this.startAt > 3500) {
         this.stalled = true;
@@ -176,7 +178,7 @@ export class TransitionPlayer {
         this.setPhase("A"); // got going after all, clear the warning
       }
       const t = this.pa.getCurrentTime();
-      if (style === "dip") this.vol("a", (a.end - t) / fade);
+      if (style === "dip") this.vol("a", (a.end - t) / fadeA);
       this.progress(t - a.start);
       // the video ending counts too, in case the cue sits right at the very end
       if (t >= a.end - getLead() || this.st.a === ENDED) {
@@ -189,6 +191,8 @@ export class TransitionPlayer {
         this.setPhase("X");
       }
     } else if (ph === "X") {
+      // B ran out before the fade finished (very short clip): wrap up instead of hanging
+      if (this.st.b === ENDED) { this.halt(); this.setPhase("done"); return; }
       if (this.st.b !== PLAYING) {
         if (!this.stalled && Date.now() - this.trigAt > 2500) {
           this.stalled = true;
@@ -203,11 +207,11 @@ export class TransitionPlayer {
         try { this.pa.pauseVideo(); } catch {}
         this.show("b"); this.setPhase("B"); return;
       }
-      const e = clamp((tb - b.start) / fade);
+      const e = clamp((tb - b.start) / fadeB);
       this.vol("a", 1 - e);
       if (style === "crossfade") { this.vol("b", e); this.lb.style.opacity = e; }
       else this.lb.style.opacity = 1;
-      if (e >= 1) { try { this.pa.pauseVideo(); } catch {} this.show("b"); this.setPhase("B"); }
+      if (e >= 1 || tb >= b.end) { try { this.pa.pauseVideo(); } catch {} this.show("b"); this.setPhase("B"); }
     } else if (ph === "B") {
       const tb = this.pb.getCurrentTime();
       this.progress(a.end - a.start + (tb - b.start));

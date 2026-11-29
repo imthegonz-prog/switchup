@@ -119,6 +119,7 @@ async function load(side, url) {
   label.textContent = s.title || "Loaded";
   markEdited();
   renderLane(side);
+  preload();
 }
 
 // ---------- blocked videos: offer uploads of the same song that do play ----------
@@ -291,6 +292,8 @@ const preview = new TransitionPlayer(stageBox, {
   onPhase: (p) => {
     stageMsg.hidden = !["loading", "idle", "error"].includes(p);
     if (p === "loading") stageMsg.textContent = "Loading both videos…";
+    if (p === "ready" && pending !== null) { const b = pending; pending = null; previewed = true; preview.play(b); }
+    if (p === "error") pending = null;
     $("#previewBtn").textContent = playing(p) ? "Stop" : p === "done" ? "Play again" : "Play it";
   },
   onProgress: (pos, total, sw) => {
@@ -305,12 +308,27 @@ const preview = new TransitionPlayer(stageBox, {
   },
 });
 let previewed = false;
+let pending = null; // play was hit while the videos were still loading
 
-function markEdited() { if (playing(preview.phase)) preview.stop(); }
+// load + buffer both videos as soon as both links are in, so Play starts instantly
+function preload() {
+  const t = build();
+  if (t.error) return;
+  $("#previewBox").hidden = false;
+  if (preview.retime(t)) return; // same two videos already loaded, just re-cue
+  if (preview.phase === "loading" && preview.t && preview.t.a.videoId === t.a.videoId && preview.t.b.videoId === t.b.videoId) return;
+  preview.load(t);
+}
+
+// any change stops playback and re-cues the loaded players to the new spots
+function markEdited() {
+  if (playing(preview.phase)) preview.stop();
+  if (preview.phase === "ready" || preview.phase === "done") { const t = build(); if (!t.error) preview.retime(t); }
+}
 
 async function runPreview(before) {
   if (playing(preview.phase)) { preview.stop(); return; }
-  if (preview.phase === "loading") return; // already on its way, it'll start by itself
+  if (preview.phase === "loading") { pending = before || 0; return; } // starts the second it's ready
   const t = build();
   if (t.error) { setErr(t.error); stageMsg.hidden = false; stageMsg.textContent = t.error; return; }
   setErr("");

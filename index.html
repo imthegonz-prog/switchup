@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23111014%27/%3E%3Cpath d=%27M5 10h11v12%27 stroke=%27%23ff7a1a%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cpath d=%27M16 22V10h11%27 stroke=%27%2322d3b6%27 stroke-width=%274%27 fill=%27none%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/alts.css?v=10">
 </head>
 <body>
 <header class="top">
@@ -50,6 +51,7 @@
           <div class="link-box">
             <input id="urlA" inputmode="url" autocomplete="off" placeholder="First song: paste a YouTube link" aria-label="First song YouTube link">
             <small class="vt" id="titleA"></small>
+            <div class="alts" id="altsA" aria-live="polite" hidden></div>
           </div>
         </div>
         <div class="link-in" data-side="b">
@@ -57,6 +59,7 @@
           <div class="link-box">
             <input id="urlB" inputmode="url" autocomplete="off" placeholder="Song it switches to: paste a YouTube link" aria-label="Second song YouTube link">
             <small class="vt" id="titleB"></small>
+            <div class="alts" id="altsB" aria-live="polite" hidden></div>
           </div>
         </div>
       </div>
@@ -119,6 +122,6 @@
   </section>
 </main>
 
-<script type="module" src="js/submit.js?v=9"></script>
+<script type="module" src="js/submit.js?v=10"></script>
 </body>
 </html>

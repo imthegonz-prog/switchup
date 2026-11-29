@@ -2,6 +2,7 @@ import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=9";
 import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=9";
 import { getStore } from "./store.js?v=9";
 import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=9";
+import { findAlternatives, searchUrl } from "./alts.js?v=10";
 
 const $ = (s, r = document) => r.querySelector(s);
 // bind only if the element exists, so a stale cached page can't crash the script
@@ -73,6 +74,7 @@ async function load(side, url) {
   const tok = ++s.token;
   label.classList.remove("bad");
   label.textContent = "Loading…";
+  altsBox(side).hidden = true;
   setErr("");
   try { s.player && s.player.destroy(); } catch {}
   Object.assign(s, { player: null, videoId: null, bad: false, title: "", dur: 0 });
@@ -83,7 +85,15 @@ async function load(side, url) {
   try {
     p = await makePlayer(box.firstChild, {
       videoId: v.id, controls: 0,
-      onError: (code) => { if (tok !== s.token) return; s.bad = true; label.textContent = ytErrorText(code); label.classList.add("bad"); renderLane(side); },
+      onError: (code, pl) => {
+        if (tok !== s.token) return;
+        s.bad = true; label.classList.add("bad"); renderLane(side);
+        if (BLOCKED.has(code)) {
+          label.textContent = "This upload is blocked from playing on other sites.";
+          let hint = ""; try { hint = (pl.getVideoData() || {}).title || ""; } catch {}
+          showAlts(side, v.id, hint, tok);
+        } else label.textContent = ytErrorText(code);
+      },
     });
   } catch (e) {
     if (tok === s.token) { label.textContent = ytErrorText("load"); label.classList.add("bad"); }
@@ -106,6 +116,49 @@ async function load(side, url) {
   label.textContent = s.title || "Loaded";
   markEdited();
   renderLane(side);
+}
+
+// ---------- blocked videos: offer uploads of the same song that do play ----------
+const BLOCKED = new Set([101, 150, 152]);
+const altsBox = (side) => $(side === "a" ? "#altsA" : "#altsB");
+
+async function showAlts(side, id, hint, tok) {
+  const box = altsBox(side), s = songs[side];
+  box.hidden = false;
+  box.innerHTML = '<p class="alts-msg">Looking for a version that plays here…</p>';
+  const fallback = (msg, q) => {
+    box.innerHTML = "";
+    const p = document.createElement("p"); p.className = "alts-msg"; p.textContent = msg + " ";
+    const a = document.createElement("a"); a.href = searchUrl(q || hint || ""); a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "Search YouTube for another upload";
+    p.append(a, document.createTextNode(" and paste that link instead."));
+    box.append(p);
+  };
+  let res;
+  try { res = await findAlternatives(id, hint); }
+  catch (e) { console.error(e); if (tok === s.token) fallback("Couldn't search right now.", hint); return; }
+  if (tok !== s.token) return;
+  if (!res.list.length) { fallback("Couldn't find another version that plays here.", res.query); return; }
+  box.innerHTML = "";
+  const p = document.createElement("p"); p.className = "alts-msg"; p.textContent = "These versions of the song play fine. Pick one:";
+  const list = document.createElement("div"); list.className = "alts-list";
+  for (const alt of res.list) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "alt";
+    if (alt.thumb) { const img = document.createElement("img"); img.src = alt.thumb; img.alt = ""; img.loading = "lazy"; b.append(img); }
+    const t = document.createElement("span");
+    const tt = document.createElement("b"); tt.textContent = alt.title;
+    const ch = document.createElement("small"); ch.textContent = alt.channel;
+    t.append(tt, ch); b.append(t);
+    b.addEventListener("click", () => {
+      const input = $(side === "a" ? "#urlA" : "#urlB");
+      input.value = "https://youtu.be/" + alt.id;
+      box.hidden = true;
+      load(side, input.value);
+    });
+    list.append(b);
+  }
+  box.append(p, list);
 }
 
 for (const side of ["a", "b"]) {

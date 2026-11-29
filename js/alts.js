@@ -114,4 +114,10 @@ export async function findAlternatives(blockedId, titleHint) {
   return { query: q, list };
 }
 
+// "live" (24/7 streams), "upcoming" (premieres), "none", or null if we couldn't tell
+export async function liveStatus(id) {
+  try { const j = await get("videos", { part: "snippet", id }); const s = j.items && j.items[0] && j.items[0].snippet; return s ? s.liveBroadcastContent : null; }
+  catch { return null; }
+}
+
 export const searchUrl = (q) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(q + " lyrics");

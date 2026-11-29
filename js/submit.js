@@ -1,7 +1,7 @@
-import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=8";
-import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=8";
-import { getStore } from "./store.js?v=8";
-import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=8";
+import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=9";
+import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=9";
+import { getStore } from "./store.js?v=9";
+import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=9";
 
 const $ = (s, r = document) => r.querySelector(s);
 // bind only if the element exists, so a stale cached page can't crash the script
@@ -244,7 +244,7 @@ const preview = new TransitionPlayer(stageBox, {
   onError: (side, code) => {
     stageMsg.hidden = false;
     stageMsg.textContent = code === "stall"
-      ? "Song B didn't start on its own. Hit play again."
+      ? `Song ${side.toUpperCase()} didn't start on its own. Hit play again, or tap the video.`
       : `Song ${side.toUpperCase()}: ${ytErrorText(code)}`;
   },
 });

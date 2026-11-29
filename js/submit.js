@@ -71,6 +71,9 @@ async function load(side, url) {
   if (!url.trim()) return;
   if (!v) { label.textContent = "That's not a YouTube link."; label.classList.add("bad"); return; }
   if (v.id === s.videoId && !s.bad) return;
+  // same blocked link again (focus leaving the box fires "change") - leave the suggestions alone
+  if (v.id === s.tried && s.bad) return;
+  s.tried = v.id;
   const tok = ++s.token;
   label.classList.remove("bad");
   label.textContent = "Loading…";

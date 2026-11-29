@@ -2,7 +2,7 @@ import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=9";
 import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=14";
 import { getStore } from "./store.js?v=9";
 import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=9";
-import { findAlternatives, searchUrl } from "./alts.js?v=11";
+import { findAlternatives, searchUrl, liveStatus } from "./alts.js?v=12";
 
 const $ = (s, r = document) => r.querySelector(s);
 // bind only if the element exists, so a stale cached page can't crash the script
@@ -121,9 +121,13 @@ async function load(side, url) {
   }
   if (tok !== s.token || s.bad) return;
   if (!s.dur) {
-    let live = false; try { live = !!(p.getVideoData() || {}).isLive; } catch {}
     s.bad = true; label.classList.add("bad"); renderLane(side);
-    label.textContent = live ? "That's a live stream. Use a regular upload of the song instead." : "Couldn't read that video's length. Try another link.";
+    label.textContent = "Couldn't read that video's length. Try another link.";
+    // no length usually means a live stream or a premiere that hasn't started
+    const kind = await liveStatus(v.id);
+    if (tok !== s.token) return;
+    if (kind === "live") label.textContent = "That's a live stream. Use a regular upload of the song instead.";
+    else if (kind === "upcoming") label.textContent = "That video hasn't premiered yet. Use a regular upload of the song instead.";
     return;
   }
   if (side === "a") s.t = clamp(v.t != null ? v.t : Math.min(45, s.dur / 2), 1, s.dur);

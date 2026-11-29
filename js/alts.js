@@ -73,7 +73,8 @@ function remember(key, list) {
 // returns { query, list: [{ id, title, channel, thumb }] }. Throws if the search itself fails.
 export async function findAlternatives(blockedId, titleHint) {
   let title = titleHint, channel = "";
-  const i = await info(blockedId).catch(() => null);
+  const i = await info(blockedId).catch(() => undefined); // undefined = lookup failed, null = no such video
+  if (i === null) { const e = new Error("gone"); e.gone = true; throw e; }
   if (i) { title = i.title || title; channel = i.channel; }
   if (!title) throw new Error("no title");
   let q = cleanTitle(title);

@@ -2,7 +2,7 @@ import { makePlayer, parseVideo, fmt, ytErrorText } from "./yt.js?v=9";
 import { TransitionPlayer, STYLES, styleIcon, getLead, setLead } from "./engine.js?v=9";
 import { getStore } from "./store.js?v=9";
 import { connectTwitch, savedTwitch, forgetTwitch, pendingTwitch } from "./twitch.js?v=9";
-import { findAlternatives, searchUrl } from "./alts.js?v=10";
+import { findAlternatives, searchUrl } from "./alts.js?v=11";
 
 const $ = (s, r = document) => r.querySelector(s);
 // bind only if the element exists, so a stale cached page can't crash the script
@@ -69,7 +69,14 @@ async function load(side, url) {
   const v = parseVideo(url);
   const label = $(side === "a" ? "#titleA" : "#titleB");
   if (!url.trim()) return;
-  if (!v) { label.textContent = "That's not a YouTube link."; label.classList.add("bad"); return; }
+  if (!v) {
+    s.token++; s.tried = null;
+    Object.assign(s, { player: null, videoId: null, bad: true, title: "", dur: 0 });
+    altsBox(side).hidden = true;
+    label.textContent = badLinkText(url); label.classList.add("bad");
+    renderLane(side); markEdited();
+    return;
+  }
   if (v.id === s.videoId && !s.bad) return;
   // same blocked link again (focus leaving the box fires "change") - leave the suggestions alone
   if (v.id === s.tried && s.bad) return;
@@ -122,6 +129,14 @@ async function load(side, url) {
   preload();
 }
 
+// what people actually paste when it isn't a video link
+function badLinkText(url) {
+  if (/spotify\.com|apple\.com\/.*music|music\.apple|soundcloud\.com|tiktok\.com/i.test(url)) return "That link isn't from YouTube. Find the song on YouTube and paste that link.";
+  if (/youtube\.com\/playlist|[?&]list=/i.test(url)) return "That's a playlist link. Open one song from it and copy that link.";
+  if (/youtube\.com\/(@|channel\/|c\/|user\/)/i.test(url)) return "That's a channel link. Open the song's video and copy that link.";
+  return "That's not a YouTube link.";
+}
+
 // ---------- blocked videos: offer uploads of the same song that do play ----------
 const BLOCKED = new Set([101, 150, 152]);
 const altsBox = (side) => $(side === "a" ? "#altsA" : "#altsB");
@@ -140,7 +155,11 @@ async function showAlts(side, id, hint, tok) {
   };
   let res;
   try { res = await findAlternatives(id, hint); }
-  catch (e) { console.error(e); if (tok === s.token) fallback("Couldn't search right now.", hint); return; }
+  catch (e) {
+    if (tok !== s.token) return;
+    if (e.gone) { box.hidden = true; $(side === "a" ? "#titleA" : "#titleB").textContent = ytErrorText(100); return; }
+    console.error(e); fallback("Couldn't search right now.", hint); return;
+  }
   if (tok !== s.token) return;
   if (!res.list.length) { fallback("Couldn't find another version that plays here.", res.query); return; }
   box.innerHTML = "";

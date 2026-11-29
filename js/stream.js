@@ -1,6 +1,6 @@
-import { TransitionPlayer, STYLES, getLead, setLead } from "./engine.js?v=8";
-import { ytErrorText } from "./yt.js?v=8";
-import { getStore } from "./store.js?v=8";
+import { TransitionPlayer, STYLES, getLead, setLead } from "./engine.js?v=9";
+import { ytErrorText } from "./yt.js?v=9";
+import { getStore } from "./store.js?v=9";
 
 const $ = (s, r = document) => r.querySelector(s);
 // bind only if the element exists, so a stale cached page can't crash the script
@@ -67,7 +67,7 @@ const tp = new TransitionPlayer(stageBox, {
   },
   onError: (side, code) => {
     $("#card").classList.remove("gone");
-    if (code === "stall") { status("Song B is stuck. Press B to start it"); return; }
+    if (code === "stall") { status(`Song ${side.toUpperCase()} is stuck. Press B to push it`); return; }
     if (code === "load") { status(ytErrorText(code)); return; }
     status(`Song ${side.toUpperCase()} won't play here (the uploader blocks it). Press S to skip it.`);
   },
@@ -242,7 +242,7 @@ document.addEventListener("keydown", (e) => {
   else if (k === "r") replaySwitch();
   else if (k === "s") skip();
   else if (k === "h") toggleClean();
-  else if (k === "b") tp.kickB();
+  else if (k === "b") tp.kick();
   else if (/^[0-9]$/.test(k)) score(k === "0" ? 10 : +k);
 });
 

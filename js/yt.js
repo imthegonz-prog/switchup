@@ -82,9 +82,11 @@ export function ytErrorText(code) {
 // Builds a YT.Player in `el` (YouTube swaps el for an iframe). Resolves once it's ready.
 export async function makePlayer(el, { videoId, controls = 1, start = 0, onState, onError } = {}) {
   const YT = await loadYT();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let done = false;
-    const finish = (p) => { if (!done) { done = true; resolve(p); } };
+    const finish = (p) => { if (!done) { done = true; clearTimeout(timer); resolve(p); } };
+    // some blocked videos never fire ready or error, don't hang on them forever
+    const timer = setTimeout(() => { if (!done) { done = true; try { p.destroy(); } catch {} reject(new Error("load")); } }, 20000);
     const p = new YT.Player(el, {
       videoId,
       width: "100%",

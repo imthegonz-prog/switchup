@@ -5,10 +5,10 @@
 //   slam:      B hits full volume, A fades out under it
 //   dip:       A fades out going into the switch, then B hits
 
-import { makePlayer } from "./yt.js?v=8";
+import { makePlayer } from "./yt.js?v=9";
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const PLAYING = 1;
+const PLAYING = 1, ENDED = 0;
 
 export const STYLES = {
   cut:       { name: "Hard cut",          help: "A stops dead and B hits right away.",
@@ -141,7 +141,10 @@ export class TransitionPlayer {
     this.reset();
     if (before > 0) try { this.pa.seekTo(Math.max(this.t.a.start, this.t.a.end - before), true); } catch {}
     this.vol("a", 1);
+    this.st.a = -1; // forget "ended" from the last run so a replay doesn't skip ahead
     try { this.pa.unMute(); this.pa.playVideo(); } catch {}
+    this.startAt = Date.now();
+    this.stalled = false;
     this.setPhase("A");
     this.iv = setInterval(() => this.tick(), 25);
     return true;
@@ -165,12 +168,21 @@ export class TransitionPlayer {
     const { a, b, style, fade } = this.t;
     const ph = this.phase;
     if (ph === "A") {
+      if (this.st.a !== PLAYING && this.st.a !== ENDED && !this.stalled && Date.now() - this.startAt > 3500) {
+        this.stalled = true;
+        this.cb.onError && this.cb.onError("a", "stall");
+      } else if (this.stalled && this.st.a === PLAYING) {
+        this.stalled = false;
+        this.setPhase("A"); // got going after all, clear the warning
+      }
       const t = this.pa.getCurrentTime();
       if (style === "dip") this.vol("a", (a.end - t) / fade);
       this.progress(t - a.start);
-      if (t >= a.end - getLead()) {
+      // the video ending counts too, in case the cue sits right at the very end
+      if (t >= a.end - getLead() || this.st.a === ENDED) {
         try { this.pb.unMute(); } catch {}
         this.vol("b", style === "crossfade" ? 0 : 1);
+        this.st.b = -1;
         try { this.pb.playVideo(); } catch {}
         this.trigAt = Date.now();
         this.stalled = false;
@@ -184,6 +196,7 @@ export class TransitionPlayer {
         }
         return;
       }
+      if (this.stalled) { this.stalled = false; this.setPhase("X"); }
       const tb = this.pb.getCurrentTime();
       this.progress(a.end - a.start + (tb - b.start));
       if (style === "cut" || style === "dip") {
@@ -198,6 +211,7 @@ export class TransitionPlayer {
     } else if (ph === "B") {
       const tb = this.pb.getCurrentTime();
       this.progress(a.end - a.start + (tb - b.start));
+      if (this.st.b === ENDED) { this.halt(); this.setPhase("done"); return; }
       if (tb >= b.end) {
         const k = 1 - (tb - b.end) / 0.8;
         this.vol("b", k);
@@ -218,6 +232,9 @@ export class TransitionPlayer {
     return true;
   }
 
-  // if the browser blocked B from autoplaying, a keypress can start it
-  kickB() { try { this.pb.unMute(); this.pb.playVideo(); } catch {} }
+  // if the browser blocked a song from starting, a keypress can push it
+  kick() {
+    const p = this.phase === "A" ? this.pa : this.pb;
+    try { p.unMute(); p.playVideo(); } catch {}
+  }
 }

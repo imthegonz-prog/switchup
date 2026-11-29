@@ -1,0 +1,11 @@
+/* versions of a blocked song that do play */
+.alts { margin-top: 4px; }
+.alts-msg { margin: 0 0 8px; font-size: 13px; color: var(--mute); }
+.alts-msg a { color: var(--b); }
+.alts-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.alt { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); cursor: pointer; font: inherit; }
+.alt:hover, .alt:focus-visible { border-color: var(--b); }
+.alt img { width: 72px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; flex: none; }
+.alt span { display: grid; min-width: 0; }
+.alt b { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.alt small { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

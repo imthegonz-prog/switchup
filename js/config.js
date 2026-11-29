@@ -8,3 +8,7 @@ export const FIREBASE_CONFIG = {
 };
 
 export const TWITCH_CLIENT_ID = "yk3lj24oxf3rzrppp8d2hq9eyb88vu";
+
+// YouTube search key, used to find a version of a song that's allowed to play here
+// when the one someone pasted is blocked. Locked to this site in Google Cloud.
+export const YT_SEARCH_KEY = "AIzaSyD4ursnatC_wot_QUn_yde_QMRh3eHi7xo";
